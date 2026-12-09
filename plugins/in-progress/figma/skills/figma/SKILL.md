@@ -2,7 +2,7 @@
 name: figma
 description: "In progress: Read and work with Figma designs using OAuth sign-in only - inspect frames and components, get screenshots, design tokens, and design context for implementation, read and add comments, and edit the canvas when asked. Uses the Figma MCP server when connected, otherwise the Figma REST API with an OAuth access token. Use when the user shares a figma.com link, mentions Figma, or asks to review, build from, or update a design."
 metadata:
-  version: "0.0.1"
+  version: "0.0.2"
   lifecycle: "in-progress"
 ---
 
@@ -78,7 +78,7 @@ Only through the MCP server's write tools, and only when the user asks. State
 the file, the frame, and the change, confirm, apply it, then take a screenshot
 to show the result.
 
-### Link work to Jira
+### Link work to GitHub issues
 
-When the jira skill is available and the user asks, add the frame's link to
-the Jira issue rather than copying design details into it.
+When the github-issues skill is available and the user asks, add the frame's
+link to the GitHub issue rather than copying design details into it.

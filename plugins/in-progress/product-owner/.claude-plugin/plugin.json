@@ -1,8 +1,8 @@
 {
   "name": "product-owner",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "In progress: Product owner agent. Turns an idea into a problem statement, user stories with acceptance criteria, and a prioritized scope.",
   "author": { "name": "Jeremy Haveard" },
   "license": "MIT",
-  "dependencies": ["jira", "figma"]
+  "dependencies": ["github-issues", "figma"]
 }

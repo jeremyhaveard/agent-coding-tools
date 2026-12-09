@@ -2,10 +2,10 @@
 
 This repository is shared between home and work machines and by every
 engineer in the company. It must never contain credentials or connection
-details: no tokens, keys, passwords, real Jira or Figma sites, cloud IDs,
-account IDs, or internal hostnames. Personal settings, such as the Jira site
-policy, live in your home folder, and `.gitignore` blocks common copies of
-them.
+details: no tokens, keys, passwords, private repository or organization
+names, Figma file keys, account IDs, or internal hostnames. Personal settings,
+such as the GitHub Issues repo policy, live in your home folder, and
+`.gitignore` blocks common copies of them.
 
 ## Checks on every pull request
 

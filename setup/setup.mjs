@@ -8,9 +8,9 @@
 //   --profile <name[,name]>   profiles from setup/profiles.json (required)
 //   --tool claude|copilot     only set up one tool (default: every one installed)
 //   --check                   change nothing; exit 1 if anything is missing
-//   --jira-site <host>        add or update this site in your Jira site policy,
-//   --jira-access <profile>   with this access (full, story-content-locked, or
-//                             read-only), looking up its cloudId
+//   --github-repo <repo>      add or update owner/repo (or owner/*) in your
+//   --github-access <profile> GitHub Issues repo policy, with this access
+//                             (full, story-content-locked, or read-only)
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -22,10 +22,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG = readJson(path.join(ROOT, "setup", "profiles.json"));
 const MARKETPLACE = readJson(path.join(ROOT, ".claude-plugin", "marketplace.json"));
 const MKT = CONFIG.marketplace.name;
-const POLICY_FILE =
-  process.env.JIRA_POLICY_FILE ?? path.join(os.homedir(), ".agent-coding-tools", "jira-policy.json");
+const POLICY_DIR = path.join(os.homedir(), ".agent-coding-tools");
+const POLICY_FILE = process.env.GITHUB_ISSUES_POLICY_FILE ?? path.join(POLICY_DIR, "github-issues-policy.json");
+const OLD_JIRA_POLICY = path.join(POLICY_DIR, "jira-policy.json");
 const POLICY_PROFILES = ["full", "read-only", "story-content-locked"];
-const LOCKED_DEFAULTS = { lockedTypes: ["Story", "Epic"], editableFields: ["assignee"] };
+const LOCKED_DEFAULTS = { lockedTypes: ["Story", "Epic"], lockedLabels: ["story", "epic"], editableFields: ["assignees"] };
 
 const args = parseArgs(process.argv.slice(2));
 const CHECK = args.check;
@@ -49,23 +50,24 @@ function parseArgs(argv) {
   };
   const profiles = value("--profile")?.split(",").filter(Boolean) ?? [];
   const unknown = profiles.filter((p) => !CONFIG.profiles[p]);
-  const jiraSite = value("--jira-site")?.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  const jiraAccess = value("--jira-access");
+  const githubRepo = value("--github-repo")
+    ?.trim().toLowerCase().replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\.git$/, "").replace(/\/+$/, "");
+  const githubAccess = value("--github-access");
   const problems = [
     ...(unknown.length > 0 ? [`Unknown profile: ${unknown.join(", ")}`] : []),
-    ...(jiraSite !== undefined && !/^[a-z0-9-]+\.atlassian\.net$/.test(jiraSite) ? ["--jira-site must be a site like your-company.atlassian.net"] : []),
-    ...(Boolean(jiraSite) !== Boolean(jiraAccess) ? ["--jira-site and --jira-access go together"] : []),
-    ...(jiraAccess && !POLICY_PROFILES.includes(jiraAccess) ? [`--jira-access must be one of ${POLICY_PROFILES.join(", ")}`] : []),
+    ...(githubRepo !== undefined && !/^[a-z0-9-]+\/([\w.-]+|\*)$/.test(githubRepo) ? ["--github-repo must be owner/repo or owner/*"] : []),
+    ...(Boolean(githubRepo) !== Boolean(githubAccess) ? ["--github-repo and --github-access go together"] : []),
+    ...(githubAccess && !POLICY_PROFILES.includes(githubAccess) ? [`--github-access must be one of ${POLICY_PROFILES.join(", ")}`] : []),
   ];
   if (profiles.length === 0 || problems.length > 0) {
     console.error(
       `Usage: node setup/setup.mjs --profile <${Object.keys(CONFIG.profiles).join("|")}> [--tool claude|copilot] [--check]\n` +
-        `       [--jira-site <host> --jira-access <${POLICY_PROFILES.join("|")}>]`,
+        `       [--github-repo <owner/repo|owner/*> --github-access <${POLICY_PROFILES.join("|")}>]`,
     );
     problems.forEach((p) => console.error(p));
     process.exit(2);
   }
-  return { profiles, tool: value("--tool"), check: argv.includes("--check"), jiraSite, jiraAccess };
+  return { profiles, tool: value("--tool"), check: argv.includes("--check"), githubRepo, githubAccess };
 }
 
 // On Windows, claude and copilot are often .cmd shims, which need a shell.
@@ -196,47 +198,33 @@ function checkNode() {
   else fail(`Node.js ${process.versions.node}; plugin hooks need 20 or later`);
 }
 
-// The cloud ID identifies a site; tenant_info serves it without signing in.
-async function lookUpCloudId(host) {
-  try {
-    const response = await fetch(`https://${host}/_edge/tenant_info`, { signal: AbortSignal.timeout(15000) });
-    const cloudId = response.ok ? (await response.json()).cloudId : undefined;
-    return typeof cloudId === "string" && /^[0-9a-f-]{36}$/i.test(cloudId) ? cloudId : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-// Adds or updates one site in the policy file, keeping everything else.
-async function setJiraSite(host, access) {
-  let policy = { default: "read-only", sites: {} };
+// Adds or updates one repo in the policy file, keeping everything else.
+function setGithubRepo(repo, access) {
+  let policy = { default: "read-only", repos: {} };
   if (fs.existsSync(POLICY_FILE)) {
     try {
       policy = readJson(POLICY_FILE);
     } catch (err) {
-      return fail(`${POLICY_FILE} is not valid JSON, so ${host} was not added: ${err.message}`);
+      return fail(`${POLICY_FILE} is not valid JSON, so ${repo} was not added: ${err.message}`);
     }
   }
-  const current = policy.sites?.[host];
+  const current = policy.repos?.[repo];
   const { profile: _, ...kept } = current ?? {};
   const wanted = { profile: access, ...(access === "story-content-locked" ? LOCKED_DEFAULTS : {}), ...kept };
-  if (access !== "full" && !wanted.cloudId) {
-    wanted.cloudId = await lookUpCloudId(host);
-    if (!wanted.cloudId) return fail(`could not look up the cloudId for ${host}; check the site name, then see SETUP.md step 5`);
-  }
   const sorted = (rule) => JSON.stringify(rule, Object.keys(rule ?? {}).sort());
-  if (sorted(current) === sorted(wanted)) return ok(`Jira policy: ${host} ${access}`);
-  if (CHECK) return fail(`Jira policy: set ${host} to ${access} (run setup without --check)`);
-  policy.sites = { ...policy.sites, [host]: wanted };
+  if (sorted(current) === sorted(wanted)) return ok(`GitHub Issues policy: ${repo} ${access}`);
+  if (CHECK) return fail(`GitHub Issues policy: set ${repo} to ${access} (run setup without --check)`);
+  policy.repos = { ...policy.repos, [repo]: wanted };
   fs.mkdirSync(path.dirname(POLICY_FILE), { recursive: true });
   fs.writeFileSync(POLICY_FILE, JSON.stringify(policy, null, 2) + "\n");
-  console.log(`  → Jira policy: set ${host} to ${access} in ${POLICY_FILE}`);
+  console.log(`  → GitHub Issues policy: set ${repo} to ${access} in ${POLICY_FILE}`);
 }
 
-function checkJiraPolicy() {
+function checkIssuesPolicy() {
+  if (fs.existsSync(OLD_JIRA_POLICY)) warn(`${OLD_JIRA_POLICY} is no longer used; delete it when you no longer need it`);
   if (!fs.existsSync(POLICY_FILE)) {
-    warn(`no Jira site policy at ${POLICY_FILE}; every site has full access`);
-    warn(`to limit a site, run setup with --jira-site <host> --jira-access <profile> (see SETUP.md)`);
+    warn(`no GitHub Issues repo policy at ${POLICY_FILE}; agents can change issues in every repo you can`);
+    warn(`to limit a repo, run setup with --github-repo <owner/repo> --github-access <profile> (see SETUP.md)`);
     return;
   }
   let policy;
@@ -245,26 +233,33 @@ function checkJiraPolicy() {
   } catch (err) {
     return fail(`${POLICY_FILE} is not valid JSON: ${err.message}`);
   }
-  const sites = Object.entries(policy.sites ?? {});
+  const repos = Object.entries(policy.repos ?? {});
   const bad = [
     ...(policy.default && !POLICY_PROFILES.includes(policy.default) ? [`default "${policy.default}"`] : []),
-    ...sites.filter(([, rule]) => !POLICY_PROFILES.includes(rule.profile)).map(([host, rule]) => `${host}: "${rule.profile}"`),
+    ...repos.filter(([, rule]) => !POLICY_PROFILES.includes(rule?.profile)).map(([repo, rule]) => `${repo}: "${rule?.profile}"`),
   ];
   if (bad.length > 0) fail(`unknown policy profile (${bad.join(", ")}); use ${POLICY_PROFILES.join(", ")}`);
-  const noCloudId = sites.filter(([, rule]) => rule?.profile !== "full" && !rule?.cloudId).map(([host]) => host);
-  if (noCloudId.length > 0) warn(`add a cloudId for ${noCloudId.join(", ")} so the policy applies when agents use it (see SETUP.md)`);
-  const placeholders = sites.filter(([host]) => host.startsWith("your-")).map(([host]) => host);
-  if (placeholders.length > 0) fail(`replace the example site names in ${POLICY_FILE}: ${placeholders.join(", ")}`);
-  if (bad.length === 0 && placeholders.length === 0) {
-    ok(`Jira policy: ${sites.map(([host, rule]) => `${host} ${rule.profile}`).join(", ")}; others ${policy.default ?? "read-only"}`);
+  const badNames = repos.filter(([repo]) => !/^[\w-]+\/([\w.-]+|\*)$/.test(repo)).map(([repo]) => repo);
+  if (badNames.length > 0) fail(`repos must be owner/repo or owner/* in ${POLICY_FILE}: ${badNames.join(", ")}`);
+  const placeholders = repos.filter(([repo]) => repo.startsWith("your-")).map(([repo]) => repo);
+  if (placeholders.length > 0) fail(`replace the example repo names in ${POLICY_FILE}: ${placeholders.join(", ")}`);
+  if (bad.length === 0 && badNames.length === 0 && placeholders.length === 0) {
+    ok(`GitHub Issues policy: ${repos.map(([repo, rule]) => `${repo} ${rule.profile}`).join(", ")}; others ${policy.default ?? "read-only"}`);
   }
 }
 
-function checkAcli() {
-  if (!run("acli", ["--version"], { quiet: true }).ok) return warn("acli not installed (optional; MCP is enough)");
-  const status = run("acli", ["jira", "auth", "status"], { quiet: true });
-  if (status.ok) ok(`acli signed in to ${status.out.match(/[a-z0-9-]+\.atlassian\.net/i)?.[0] ?? "Jira"}`);
-  else warn("acli is installed but not signed in; run: acli jira auth login (choose the web browser option)");
+// Reports how gh is signed in without printing the token: gh shows only its
+// prefix, which tells an OAuth sign-in from a personal access token.
+function checkGh() {
+  if (!run("gh", ["--version"], { quiet: true }).ok) {
+    return warn("gh not installed (optional with the GitHub MCP server; needed for the repo policy to resolve the current repo)");
+  }
+  const status = spawnSync("gh", ["auth", "status", "--active", "--hostname", "github.com"], { encoding: "utf8", timeout: 30000 });
+  const out = `${status.stdout ?? ""}${status.stderr ?? ""}`;
+  if (status.status !== 0) return warn("gh is installed but not signed in; run: gh auth login --web");
+  const account = out.match(/account (\S+)/)?.[1] ?? "GitHub";
+  if (/Token:\s*(gho_|ghu_)/.test(out)) ok(`gh signed in to ${account} with OAuth`);
+  else fail(`gh is signed in to ${account} with a token that is not an OAuth sign-in; run gh auth logout, then gh auth login --web`);
 }
 
 async function main() {
@@ -276,10 +271,10 @@ async function main() {
   console.log("Machine");
   checkClone();
   checkNode();
-  if (args.jiraSite) await setJiraSite(args.jiraSite, args.jiraAccess);
-  if (wanted.has("jira")) {
-    checkJiraPolicy();
-    checkAcli();
+  if (args.githubRepo) setGithubRepo(args.githubRepo, args.githubAccess);
+  if (wanted.has("github-issues")) {
+    checkIssuesPolicy();
+    checkGh();
   }
 
   const tools = { claude: setupClaude, copilot: setupCopilot };

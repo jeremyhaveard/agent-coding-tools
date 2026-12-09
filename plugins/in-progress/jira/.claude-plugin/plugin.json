@@ -1,7 +1,0 @@
-{
-  "name": "jira",
-  "version": "0.0.3",
-  "description": "In progress: Work with Jira Cloud issues using OAuth only, through the Atlassian MCP server, the Atlassian CLI, or the REST API.",
-  "author": { "name": "Jeremy Haveard" },
-  "license": "MIT"
-}

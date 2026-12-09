@@ -54,8 +54,8 @@ description:
 
 ```yaml
 ---
-name: jira
-description: "In progress: Work with Jira Cloud issues..."
+name: github-issues
+description: "In progress: Work with GitHub Issues..."
 metadata:
   version: "0.0.1"
   lifecycle: "in-progress"
@@ -120,7 +120,7 @@ step:
 2. Run the checks, then install the plugin from your branch in Claude Code,
    Copilot CLI and try it.
 3. After merging, create an annotated tag on the tested commit named
-   `plugin-<name>-v<version>`, for example `plugin-jira-v0.1.0`.
+   `plugin-<name>-v<version>`, for example `plugin-github-issues-v0.1.0`.
 4. Create a GitHub Release for the tag with the stage, changes, limitations, and
    install command. Mark it as a pre-release unless the stage is `release`.
    Never mark a single plugin's release as the repository's latest.
@@ -133,6 +133,6 @@ released. Other plugins at that commit are not promoted.
 
 Normal installs follow the default branch, including work in progress. To pin
 a released version, add the marketplace at its tag, for example
-`plugin-jira-v0.1.0`, instead of the default branch. Check Claude Code's and
+`plugin-github-issues-v0.1.0`, instead of the default branch. Check Claude Code's and
 Copilot CLI's marketplace documentation for how to add a marketplace at a Git
 ref. The tag in this example is illustrative until it is actually published.

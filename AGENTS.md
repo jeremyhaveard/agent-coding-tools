@@ -10,7 +10,7 @@ Each plugin does one thing, so people install only what they need:
 
 - **agent:** one role agent, such as `architect`.
 - **skill:** one workflow or body of know-how, such as code review.
-- **integration:** a skill for one outside system, such as `jira` or `figma`.
+- **integration:** a skill for one outside system, such as `github-issues` or `figma`.
 
 Do not bundle unrelated agents or skills into one plugin. When an agent relies
 on a skill from another plugin, list that plugin in `dependencies` in the
