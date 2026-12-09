@@ -32,7 +32,7 @@ Use a short, lowercase, hyphenated name that says what it does, such as
 }
 ```
 
-Add `"dependencies": ["jira"]` when an agent relies on another plugin's skill.
+Add `"dependencies": ["github-issues"]` when an agent relies on another plugin's skill.
 
 ## 3. Write the agent or skill
 

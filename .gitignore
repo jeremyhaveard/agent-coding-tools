@@ -1,7 +1,9 @@
 # Personal settings and credentials. These live in your home folder, never in
 # this repo; these entries catch copies made by mistake.
+github-issues-policy.json
+!setup/github-issues-policy.example.json
+github-issues-created.json
 jira-policy.json
-!setup/jira-policy.example.json
 jira-created-issues.json
 *.log
 .agent-coding-tools/

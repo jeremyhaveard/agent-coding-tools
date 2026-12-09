@@ -10,8 +10,7 @@
     "engineer": ["architect", "software-engineer", "qa-engineer"]
   },
   "mcpServers": {
-    "jira": { "name": "atlassian", "url": "https://mcp.atlassian.com/v1/mcp", "match": "atlassian" },
     "figma": { "name": "figma", "url": "https://mcp.figma.com/mcp", "match": "figma" }
   },
-  "retired": ["dev-team"]
+  "retired": ["dev-team", "jira"]
 }

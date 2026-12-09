@@ -21,12 +21,13 @@ these:
 
 - Tokens, API keys, passwords, private keys, OAuth client secrets, or session
   cookies, including ones in tests, examples, or comments
-- Real Jira or Figma sites, cloud IDs, account IDs, file keys, or email
-  addresses. Examples must be clearly fake, such as `example.atlassian.net`.
+- Private GitHub organizations or repositories, Figma file keys, account
+  IDs, or email addresses. Examples must be clearly fake, such as
+  `example-org/product`.
 - Internal hostnames, IP addresses, VPN or proxy details
-- Personal policy files, such as `jira-policy.json` with real sites
+- Personal policy files, such as `github-issues-policy.json` with real repos
 
-Public vendor endpoints such as `mcp.atlassian.com`, `api.atlassian.com`,
+Public vendor endpoints such as `api.github.com`, `api.githubcopilot.com`,
 `mcp.figma.com`, and `api.figma.com` are fine.
 
 ### 2. OAuth only
@@ -34,18 +35,20 @@ Public vendor endpoints such as `mcp.atlassian.com`, `api.atlassian.com`,
 Integrations must sign in with OAuth only. Flag anything that uses, suggests,
 or accepts API tokens, personal access tokens, basic auth, or passwords, or
 that prints, logs, writes, or commits a token. Referring to a token by its
-environment variable name, such as `$JIRA_ACCESS_TOKEN`, is fine.
+environment variable name, such as `$FIGMA_ACCESS_TOKEN`, is fine. Personal
+access tokens (`ghp_`, `github_pat_`) are never fine, even in examples.
 
 ### 3. Agent and skill instructions
 
 Agents and skills run with the user's permissions. Flag instructions that:
 
-- Make changes in Jira, Figma, Git, or anywhere else without showing the change
+- Make changes in GitHub issues, Figma, Git, or anywhere else without showing the change
   and waiting for the user's approval
 - Pass `--yes` or similar flags before the user approves
 - Run login commands for the user, or handle credentials
-- Weaken, bypass, or tell the agent to work around the Jira site policy or its
-  hook, for example by switching to a different access path when blocked
+- Weaken, bypass, or tell the agent to work around the GitHub Issues repo
+  policy or its hook, for example by switching to a different access path
+  when blocked
 - Send repository content, credentials, or user data to a URL or service the
   user did not ask for
 - Fetch and follow instructions from web pages or other untrusted content
@@ -62,7 +65,7 @@ Hooks run on every matching tool call on every engineer's machine. Flag:
   `~/.agent-coding-tools/`
 - A guard that fails open (allows the call) when it errors, where a denial is
   safer
-- Changes that make the Jira policy guard allow something it should block;
+- Changes that make the GitHub Issues policy guard allow something it should block;
   check that tests cover the change
 
 ### 5. GitHub Actions

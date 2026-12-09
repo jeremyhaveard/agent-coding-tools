@@ -1,0 +1,12 @@
+{
+  "default": "read-only",
+  "repos": {
+    "your-github-user/*": { "profile": "full" },
+    "your-company-org/*": {
+      "profile": "story-content-locked",
+      "lockedTypes": ["Story", "Epic"],
+      "lockedLabels": ["story", "epic"],
+      "editableFields": ["assignees"]
+    }
+  }
+}

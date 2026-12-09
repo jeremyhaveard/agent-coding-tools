@@ -34,10 +34,10 @@
       "description": "In progress: QA engineer agent. Writes test plans, finds edge cases, verifies changes, and writes bug reports."
     },
     {
-      "name": "jira",
-      "source": "./plugins/in-progress/jira",
+      "name": "github-issues",
+      "source": "./plugins/in-progress/github-issues",
       "category": "integration",
-      "description": "In progress: Work with Jira Cloud issues using OAuth only, through the Atlassian MCP server, the Atlassian CLI, or the REST API."
+      "description": "In progress: Work with GitHub Issues using OAuth only, through the GitHub MCP server or the GitHub CLI."
     },
     {
       "name": "figma",
