@@ -1,6 +1,6 @@
 {
   "name": "github-issues",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "In progress: Work with GitHub Issues using OAuth only, through the GitHub MCP server or the GitHub CLI.",
   "author": { "name": "Jeremy Haveard" },
   "license": "MIT"

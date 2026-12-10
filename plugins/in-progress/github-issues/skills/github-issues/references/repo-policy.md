@@ -70,8 +70,15 @@ to `story` and `epic`, and `editableFields` to `assignees`. Field names are
 
 The plugin's hook checks every GitHub MCP issue tool and every `gh issue`,
 `gh api`, or GitHub API command against the policy before it runs, in both
-Claude Code and Copilot CLI. It blocks changes the policy does not allow.
-When it cannot tell whether an issue is locked, it asks the user to confirm.
+Claude Code and Codex. It blocks changes the policy does not allow. When it
+cannot tell whether an issue is locked, it asks the user to confirm.
+
+Codex hooks cannot ask. Under Codex, every case that would ask is blocked
+instead, with a message saying it needs the user's approval; the user can run
+the command themselves if they approve. Codex also runs a plugin's hooks only
+after the user has reviewed and trusted them with `/hooks`, and again after
+each update to the plugin's hook files. Until then, nothing is enforced in
+Codex.
 It remembers issues the agent created in each repo, from standalone create
 calls only, so it can allow editing them. If the hook itself fails, for
 example because the policy file is malformed, it blocks the call.
@@ -107,8 +114,8 @@ permissions are the real authority. In particular:
   the variable somewhere else.
 - **It only sees the agent's own tool calls,** not other programs, scripts,
   or anything you run yourself.
-- **It needs Node.js.** Without it, Claude Code skips the hook and the policy
-  is not enforced.
+- **It needs Node.js.** Without it, the hook cannot run and the policy is not
+  enforced.
 
 Where locked content really must not change, rely on GitHub permissions as
 well. For example, give most people the Triage role, which can label, assign,

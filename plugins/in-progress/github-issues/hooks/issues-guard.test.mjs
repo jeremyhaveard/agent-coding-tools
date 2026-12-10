@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createdIssue, evaluate, handle } from "./issues-guard.mjs";
+import { commandText, createdIssue, evaluate, forHost, handle, isCodex } from "./issues-guard.mjs";
 
 const HOME = "example-user/side-project";
 const WORK = "example-org/product";
@@ -183,16 +183,55 @@ test("unknown GitHub MCP issue tools ask instead of passing as reads", () => {
   }
 });
 
-test("Copilot CLI tool names are recognised", () => {
-  assert.equal(run("github-mcp-server-create_issue", { ...work, title: "x", type: "Story" }), "deny");
-  assert.equal(run("github-issue_write", { ...work, method: "create", title: "x", labels: ["story"] }), "deny");
+test("Codex shell commands are read from cmd, command, or an argument list", () => {
+  assert.equal(run("exec_command", { cmd: "gh issue delete 1 --yes" }), "deny");
+  assert.equal(run("shell", { command: ["bash", "-lc", "gh issue delete 1 --yes"] }), "deny");
+  assert.equal(run("Bash", { command: ["powershell.exe", "-Command", "gh issue view 1; gh issue delete 1 --yes"] }), "deny");
+  assert.equal(run("exec_command", { cmd: "gh issue view 1" }), "allow");
+  assert.equal(commandText({ command: ["gh", "issue", "view", "1"] }), "gh issue view 1");
+});
+
+test("Codex apply_patch cannot change the guard's files unseen", () => {
+  const patch = (file) => ({ input: `*** Begin Patch
+*** Update File: ${file}
+@@
+-a
++b
+*** End Patch` });
+  assert.equal(run("apply_patch", patch("/home/me/.agent-coding-tools/github-issues-policy.json")), "ask");
+  assert.equal(run("apply_patch", patch("src/app.js")), "allow");
+  const move = ["*** Begin Patch", "*** Update File: notes.md", "*** Move to: ../x/.agent-coding-tools/p.json", "*** End Patch"];
+  assert.equal(run("apply_patch", { input: move.join("\n") }), "ask");
+  // As JSON text, the patch's newlines are escaped.
+  assert.equal(run("apply_patch", JSON.stringify(move.join("\n"))), "ask");
+});
+
+test("under Codex, every ask becomes a deny that sends the decision to the user", () => {
+  const ask = { permissionDecision: "ask", permissionDecisionReason: "Check this." };
+  const denied = forHost(ask, true);
+  assert.equal(denied.permissionDecision, "deny");
+  assert.match(denied.permissionDecisionReason, /^Check this\. Codex cannot ask/);
+  assert.equal(forHost(ask, false), ask);
+  assert.equal(forHost(null, true), null);
+  const block = { permissionDecision: "deny", permissionDecisionReason: "No." };
+  assert.equal(forHost(block, true), block);
+});
+
+test("the host is Claude Code only when it clearly is", () => {
+  assert.equal(isCodex({ CLAUDE_PROJECT_DIR: "/repo" }), false);
+  assert.equal(isCodex({ PLUGIN_ROOT: "/p", CLAUDE_PLUGIN_ROOT: "/p" }), true);
+  assert.equal(isCodex({ PLUGIN_ROOT: "/p", CLAUDE_PROJECT_DIR: "/repo" }), true);
+  assert.equal(isCodex({}), true);
+});
+
+test("Codex hook errors still deny", () => {
+  assert.equal(handle("not json", { codex: true }).permissionDecision, "deny");
 });
 
 test("the guard's own files need approval to change", () => {
   const policyPath = "/home/me/.agent-coding-tools/github-issues-policy.json";
   assert.equal(run("Write", { file_path: policyPath, content: "{}" }), "ask");
   assert.equal(run("Edit", { file_path: policyPath }, { withPolicy: null }), "ask");
-  assert.equal(run("create", { path: policyPath }), "ask");
   assert.equal(sh(`echo '{}' > ${policyPath}`), "ask");
   assert.equal(sh("echo 9 >> ~/.agent-coding-tools/github-issues-created.json"), "ask");
   assert.equal(sh("rm ~/.agent-coding-*/github-*.json"), "ask");
@@ -278,6 +317,13 @@ test("records issues only from a standalone, successful create", () => {
   assert.equal(ghCreate("gh issue create --title $(printf x)", url), null);
   assert.equal(ghCreate("gh issue create --title x --template Bug", url), null);
   assert.equal(ghCreate(`echo ${url}`, url), null);
+  const codexCreate = (output) => createdIssue({ tool_name: "exec_command", tool_input: { cmd: create }, tool_response: output });
+  assert.deepEqual(codexCreate(`${url}
+`), { repo: WORK, number: "42" });
+  assert.deepEqual(codexCreate({ output: url }), { repo: WORK, number: "42" });
+  assert.equal(codexCreate(`Exit code: 0
+Output:
+${url}`), null);
 
   const mcpCreate = { tool_name: mcp("create_issue"), tool_input: { ...work, title: "x" } };
   assert.deepEqual(createdIssue({ ...mcpCreate, tool_response: [{ type: "text", text: '{"id":1,"number":43}' }] }), { repo: WORK, number: "43" });

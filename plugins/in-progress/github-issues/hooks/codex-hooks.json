@@ -1,0 +1,23 @@
+{
+  "description": "GitHub Issues repo policy guard for Codex. Claude Code uses hooks.json.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|apply_patch|mcp__.*github.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/issues-guard.mjs\"",
+            "statusMessage": "Checking the GitHub Issues repo policy"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|mcp__.*github.*",
+        "hooks": [{ "type": "command", "command": "node \"${PLUGIN_ROOT}/hooks/issues-guard.mjs\"" }]
+      }
+    ]
+  }
+}

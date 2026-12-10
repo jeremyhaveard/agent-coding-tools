@@ -2,13 +2,13 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|edit|create|.*github.*",
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|mcp__.*github.*",
         "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/issues-guard.mjs\"" }]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|PowerShell|.*github.*",
+        "matcher": "Bash|PowerShell|mcp__.*github.*",
         "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/issues-guard.mjs\"" }]
       }
     ]

@@ -21,7 +21,7 @@ credentials.json
 
 # Local tool settings
 .claude/settings.local.json
-.github/copilot/settings.local.json
+.codex/config.toml
 
 # OS and editor files
 .DS_Store
