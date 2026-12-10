@@ -1,7 +1,7 @@
 # agent-coding-tools
 
-The company's plugin marketplace for Claude Code and GitHub Copilot CLI. Both
-tools read the same files in this repo. Each plugin does one thing, so install
+The company's plugin marketplace for Claude Code and Codex. Both tools read
+the same files in this repo. Each plugin does one thing, so install
 only what you need.
 
 ## Install
@@ -21,15 +21,17 @@ To install a single plugin by hand instead, in Claude Code:
 /plugin install <plugin>@agent-coding-tools
 ```
 
-GitHub Copilot CLI:
+Codex:
 
 ```
-copilot plugin marketplace add ThePatrickPlatform/agent-coding-tools
-copilot plugin install <plugin>@agent-coding-tools
+codex plugin marketplace add ThePatrickPlatform/agent-coding-tools
+codex plugin add <plugin>@agent-coding-tools
 ```
 
 In Claude Code, installing an agent also installs the plugins it depends on.
-In Copilot CLI, install them yourself.
+In Codex, install them yourself. Codex also ignores agents inside plugins, so
+use the setup script for agents in Codex: it writes them to
+`~/.codex/agents/`.
 
 ## Plugins
 
@@ -84,8 +86,7 @@ Set up at least one of these:
 - **CLI:** install `gh` and run `gh auth login --web`. This is the path that
   works in every tool, and the repo policy uses it to find the current repo.
 - **MCP:** connect the GitHub MCP server and sign in through the browser.
-  GitHub Copilot CLI includes it. Do not set it up with a personal access
-  token.
+  Do not set it up with a personal access token.
 
 #### Limit what it can change in each repo
 
@@ -115,9 +116,11 @@ owner instead. An issue counts as a story or epic by its issue type or its
 label. Unlisted repos get `default`. Without the file, nothing is limited.
 The policy covers issues only, not code or pull requests.
 
-A hook in the plugin enforces the policy in both Claude Code and Copilot CLI,
-so a blocked change is stopped even if the agent tries it. It needs Node.js
-on your `PATH`. Profiles and options are in
+A hook in the plugin enforces the policy in both Claude Code and Codex, so a
+blocked change is stopped even if the agent tries it. It needs Node.js on your
+`PATH`. In Codex, trust the hook with `/hooks` after each install or update,
+or it does not run. Codex hooks cannot ask, so where Claude Code would ask you
+to approve a change, Codex blocks it and the agent asks you in chat instead. Profiles and options are in
 `plugins/in-progress/github-issues/skills/github-issues/references/repo-policy.md`.
 
 ### figma
@@ -138,11 +141,12 @@ and plan.
 ## Layout
 
 ```
-.claude-plugin/marketplace.json          catalog for Claude Code and Copilot CLI
+.claude-plugin/marketplace.json          catalog for Claude Code and Codex
 plugins/
   in-progress/<name>/                    plugins still taking shape
   <name>/                                graduated: alpha, beta, release
     .claude-plugin/plugin.json           manifest
+    .codex-plugin/plugin.json            Codex manifest, when a plugin needs one
     agents/<name>.agent.md               agent plugins
     skills/<name>/SKILL.md               skill and integration plugins
 scripts/check_versions.py                checks versions, stages, and the catalog

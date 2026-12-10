@@ -2,7 +2,7 @@
 name: github-issues
 description: "In progress: Work with GitHub Issues using OAuth only - search, read, create, edit, close, assign, comment on, and link issues, including sub-issues, issue types, labels, and milestones. Uses the GitHub MCP server when connected, otherwise the GitHub CLI (gh) signed in through the browser. Use when the user mentions GitHub issues, an issue number such as #123 or owner/repo#123, an issue URL, or wants stories, bugs, or tasks created or updated in GitHub."
 metadata:
-  version: "0.0.1"
+  version: "0.0.2"
   lifecycle: "in-progress"
 ---
 
@@ -31,8 +31,7 @@ instead.
 If neither works, stop and tell the user how to set one up:
 
 - MCP: connect the GitHub MCP server in their agent and complete the OAuth
-  sign-in in the browser. GitHub Copilot CLI includes it, signed in with the
-  user's GitHub account. If their agent only offers a personal access token
+  sign-in in the browser. If their agent only offers a personal access token
   for the server, use the CLI instead.
 - CLI: install `gh`, then run `gh auth login --web` themselves. It prompts in
   the terminal, so do not run it for them.
@@ -44,6 +43,10 @@ If neither works, stop and tell the user how to set one up:
   change in each repository, for example locking story and epic content at
   work. Check it before every write, and offer the allowed alternative when a
   change is blocked. See [references/repo-policy.md](references/repo-policy.md).
+- **When the guard needs approval, stop.** In Claude Code the guard asks the
+  user directly. In Codex it cannot ask, so it blocks the call and says it
+  needs approval. Then show the user the exact command and why, and let them
+  run it themselves if they approve. Never retry it another way.
 - **Read freely, confirm before writing.** Searching and viewing need no
   approval. Before creating, editing, closing, reopening, assigning,
   labelling, commenting, linking, or deleting, show the user exactly what

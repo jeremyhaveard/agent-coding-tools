@@ -127,6 +127,15 @@ def check_plugin(plugin_dir, marketplace):
         if entry.get("category") not in CATEGORIES:
             error(".claude-plugin/marketplace.json", f"category for {name} must be one of {', '.join(CATEGORIES)}")
 
+    # Codex prefers .codex-plugin/plugin.json when a plugin has one, so it must
+    # describe the same plugin and version.
+    codex_path = plugin_dir / ".codex-plugin" / "plugin.json"
+    if codex_path.exists():
+        codex = json.loads(codex_path.read_text(encoding="utf-8"))
+        for key in ("name", "version", "description"):
+            if codex.get(key) != manifest.get(key):
+                error(codex_path.relative_to(ROOT), f"{key} must match {rel}")
+
     for agent_path in sorted(plugin_dir.glob("agents/*.agent.md")):
         check_agent(agent_path, manifest.get("version"), stage)
 

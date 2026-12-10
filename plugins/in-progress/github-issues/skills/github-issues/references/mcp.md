@@ -1,11 +1,11 @@
 # GitHub MCP server
 
 The GitHub MCP server acts with the signed-in user's GitHub permissions.
-GitHub hosts it at `https://api.githubcopilot.com/mcp/`, and GitHub Copilot
-CLI includes it. Tool names below are as the server publishes them; the agent
-may show them with a prefix. The server changes its tools between releases,
-and some installs enable only some of them, so if a call is rejected or a
-tool is missing, re-read the tool list and schema, or use the CLI.
+GitHub hosts it at `https://api.githubcopilot.com/mcp/`. Tool names below
+are as the server publishes them; the agent may show them with a prefix. The
+server changes its tools between releases, and some installs enable only some
+of them, so if a call is rejected or a tool is missing, re-read the tool list
+and schema, or use the CLI.
 
 Only use a server that signed in with OAuth. If the server is set up with a
 personal access token, do not use it; use the CLI instead.

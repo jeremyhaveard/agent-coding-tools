@@ -1,7 +1,7 @@
 {
   "name": "agent-coding-tools",
   "owner": { "name": "ThePatrickPlatform" },
-  "description": "Agents and skills for engineers using Claude Code and GitHub Copilot CLI.",
+  "description": "Agents and skills for engineers using Claude Code and Codex.",
   "plugins": [
     {
       "name": "product-owner",

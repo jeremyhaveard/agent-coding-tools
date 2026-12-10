@@ -1,9 +1,13 @@
-// Enforces the GitHub Issues repo policy for Claude Code and GitHub Copilot CLI.
+// Enforces the GitHub Issues repo policy for Claude Code and Codex.
 //
 // Runs as a PreToolUse hook on GitHub MCP tools, shell commands, and file
 // edits, and as a PostToolUse hook to remember issues the agent created. Both
-// tools send the same payload and accept the same decision output for plugin
-// hooks. Any error denies the call rather than letting it through.
+// tools send a similar payload and accept the same deny output. Any error
+// denies the call rather than letting it through.
+//
+// Codex cannot ask the user from a hook: it treats "ask" as a failed hook and
+// runs the call anyway. So under Codex, every "ask" becomes a deny that tells
+// the agent to get the user's approval and have the user run it.
 //
 // The policy file maps each repository to a profile. Without a policy file,
 // issue changes are not restricted. See
@@ -33,8 +37,12 @@ const UNKNOWN = Symbol("unknown");
 // The repository gh resolves from the working directory.
 const CWD = Symbol("cwd");
 
-const SHELL_TOOLS = new Set(["bash", "powershell"]);
-const FILE_TOOLS = new Set(["edit", "write", "multiedit", "notebookedit", "create"]);
+// Claude Code: Bash, PowerShell, Edit, Write, MultiEdit, NotebookEdit.
+// Codex: Bash (also its exec_command and shell tools) and apply_patch.
+const SHELL_TOOLS = new Set(["bash", "powershell", "exec_command", "shell", "local_shell", "unified_exec"]);
+const FILE_TOOLS = new Set(["edit", "write", "multiedit", "notebookedit", "apply_patch"]);
+// Shells that take their script after one of these flags, as Codex passes them.
+const SCRIPT_FLAGS = new Set(["-c", "-lc", "-command", "/c", "-encodedcommand"]);
 const MCP_READ = /^(get|list|search|issue_read)/i;
 const MCP_FIELDS = { title: "title", body: "body", labels: "labels", assignees: "assignees", milestone: "milestone", type: "type" };
 const MCP_NEUTRAL = new Set(["owner", "repo", "issue_number", "method", "state", "state_reason", "duplicate_of"]);
@@ -183,14 +191,27 @@ function issueRef(token) {
 
 // ---- Classify a tool call into issue write actions ------------------------
 
+// The shell text of a command. Claude Code sends a string in "command"; Codex
+// may send "cmd", or an argument list such as ["powershell", "-Command", "..."].
+export function commandText(input) {
+  const value = input?.command ?? input?.cmd ?? "";
+  if (!Array.isArray(value)) return String(value);
+  const i = value.findIndex((a) => SCRIPT_FLAGS.has(String(a).toLowerCase()));
+  return i >= 0 && i + 1 < value.length ? value.slice(i + 1).join(" ") : value.join(" ");
+}
+
 export function classify(toolName, toolInput) {
   const input = toolInput ?? {};
   const name = String(toolName ?? "").toLowerCase();
-  if (SHELL_TOOLS.has(name)) return classifyShell(String(input.command ?? ""));
+  if (SHELL_TOOLS.has(name)) return classifyShell(commandText(input));
   if (FILE_TOOLS.has(name)) {
-    const file = String(input.file_path ?? input.path ?? input.notebook_path ?? "");
-    const resolved = file && path.resolve(file);
-    const guarded = GUARD_FILES.test(file) || resolved === path.resolve(POLICY_FILE) || resolved === CREATED_FILE;
+    // Codex's apply_patch names its files inside the patch text.
+    const text = typeof input === "string" ? input : JSON.stringify(input);
+    const patched = [...text.replace(/\\n/g, "\n").matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm)].map((m) => m[1].trim());
+    const files = [input.file_path, input.path, input.notebook_path, ...patched].filter((f) => typeof f === "string" && f);
+    const guarded =
+      GUARD_FILES.test(text) ||
+      files.some((f) => GUARD_FILES.test(f) || path.resolve(f) === path.resolve(POLICY_FILE) || path.resolve(f) === CREATED_FILE);
     return guarded ? [{ kind: "guard-file" }] : [];
   }
   if (!/github/i.test(name)) return [];
@@ -461,7 +482,7 @@ export function evaluate(event, { policy, currentRepo, createdKeys }) {
 // else) or from the top level of the JSON the MCP tool returned, so text in a
 // title or on stderr cannot add one.
 export function createdIssue(event) {
-  const command = event.tool_input?.command;
+  const shell = SHELL_TOOLS.has(String(event.tool_name ?? "").toLowerCase());
   const actions = classify(event.tool_name, event.tool_input);
   if (actions.length !== 1 || actions[0].kind !== "create") return null;
   const [action] = actions;
@@ -469,10 +490,11 @@ export function createdIssue(event) {
   const response = event.tool_response;
   if (!response || response.isError) return null;
 
-  if (command !== undefined) {
-    const text = String(command);
+  if (shell) {
+    const text = commandText(event.tool_input);
     if (segments(text).length !== 1 || opaque(text) || !/^\s*gh(?:\.exe)?\s+issue\s+create\s/i.test(text)) return null;
-    const url = String(response.stdout ?? "").trim().match(ISSUE_URL);
+    const stdout = typeof response === "string" ? response : response.stdout ?? response.output ?? "";
+    const url = String(stdout).trim().match(ISSUE_URL);
     if (!url) return null;
     const repo = repoId(`${url[1]}/${url[2]}`);
     if (action.repo !== CWD && action.repo !== repo) return null;
@@ -544,7 +566,23 @@ function readPolicy() {
   }
 }
 
-export function handle(inputText) {
+// Codex sets PLUGIN_ROOT for plugin hooks; Claude Code sets CLAUDE_PROJECT_DIR
+// and not PLUGIN_ROOT. When in doubt, assume Codex, which only makes the
+// guard stricter.
+export function isCodex(env = process.env) {
+  return Boolean(env.PLUGIN_ROOT) || !env.CLAUDE_PROJECT_DIR;
+}
+
+// Codex cannot ask, so an "ask" becomes a deny that sends the decision to the user.
+export function forHost(decision, codex) {
+  if (!codex || decision?.permissionDecision !== "ask") return decision;
+  return deny(
+    `${decision.permissionDecisionReason} Codex cannot ask for approval here, so this was blocked. ` +
+      `Show the user the exact command or change and why it needs approval. If they approve, they can run it themselves.`,
+  );
+}
+
+export function handle(inputText, { codex = isCodex() } = {}) {
   let event;
   try {
     event = JSON.parse(inputText);
@@ -561,11 +599,13 @@ export function handle(inputText) {
 
     let repo;
     const store = readCreated();
-    return evaluate(event, {
+    const cwd = event.tool_input?.workdir || event.cwd || process.cwd();
+    const decision = evaluate(event, {
       policy: readPolicy(),
-      currentRepo: () => (repo ??= readCurrentRepo(event.cwd || process.cwd())),
+      currentRepo: () => (repo ??= readCurrentRepo(cwd)),
       createdKeys: (r) => (r && Array.isArray(store[r]) ? store[r].map(String) : []),
     });
+    return forHost(decision, codex);
   } catch (err) {
     if (event?.hook_event_name === "PostToolUse") return null;
     return deny(`The GitHub Issues policy guard failed (${err.message}), so this call was blocked. Fix the problem or tell the user.`);

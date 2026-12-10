@@ -2,20 +2,19 @@
 
 Follow this once on each machine, and re-run step 3 whenever you want to pick
 up changes. The setup script installs the same plugins, versions, and MCP
-servers every time, for both Claude Code and GitHub Copilot CLI, so every
+servers every time, for both Claude Code and Codex, so every
 machine ends up configured the same way.
 
 ## Rolling this out to a team
 
 This repo is public, so it never names your company's GitHub organization.
 Give your team the organization name in your internal setup notes, and have
-everyone run the same command. For example, for product owners on Copilot
-CLI:
+everyone run the same command. For example, for product owners on Codex:
 
 ```
 git clone https://github.com/ThePatrickPlatform/agent-coding-tools.git
 cd agent-coding-tools
-node setup/setup.mjs --profile product-owner --tool copilot --github-repo <your-company-org>/* --github-access story-content-locked
+node setup/setup.mjs --profile product-owner --tool codex --github-repo <your-company-org>/* --github-access story-content-locked
 ```
 
 Then each person signs in once (step 4) and runs the check (step 6).
@@ -31,7 +30,7 @@ Before you start:
   who owns the stories can use `full`; agents still show every change and wait
   for approval.
 - **Pick one tool for the team** if you can, and pass `--tool claude` or
-  `--tool copilot`, so everyone's setup matches.
+  `--tool codex`, so everyone's setup matches.
 
 ## 1. Install the prerequisites
 
@@ -40,11 +39,11 @@ Before you start:
 | Git | Cloning this repo | `git --version` |
 | Node.js 20 or later | The setup script and plugin hooks | `node --version` |
 | Claude Code | Claude agents | `claude --version` |
-| GitHub Copilot CLI | Copilot agents | `copilot --version` |
+| Codex CLI | Codex agents | `codex --version` |
 | GitHub CLI | The `github-issues` plugin and its repo policy | `gh --version` |
 
-You need at least one of Claude Code and Copilot CLI. The script sets up
-whichever are installed.
+You need at least one of Claude Code and Codex. The script sets up whichever
+are installed.
 
 To install Node.js: on macOS, `brew install node`; on Windows,
 `winget install OpenJS.NodeJS.LTS`; or download it from nodejs.org. To
@@ -52,8 +51,8 @@ install the GitHub CLI: `brew install gh`, `winget install GitHub.cli`, or see
 cli.github.com.
 
 Node.js must stay on your `PATH`. The `github-issues` plugin's safety check
-runs on it. If Node.js is missing, Copilot CLI blocks every shell command, and
-Claude Code skips the check, so your repo policy is **not enforced** there.
+runs on it. If Node.js is missing, the check cannot run, so your repo policy
+is **not enforced**.
 
 ## 2. Clone this repo
 
@@ -84,7 +83,7 @@ node setup/setup.mjs --profile engineer
 ```
 
 Combine profiles with a comma, for example `--profile engineer,designer`. Add
-`--tool claude` or `--tool copilot` to set up only one tool.
+`--tool claude` or `--tool codex` to set up only one tool.
 
 For each tool, the script:
 
@@ -92,9 +91,13 @@ For each tool, the script:
 2. Removes retired plugins, such as `dev-team` and `jira`.
 3. Installs the profile's agents and the plugins they depend on, at user scope.
    It updates any that are out of date and enables any that are disabled.
-4. Adds the MCP servers those plugins need (Figma for `figma`) unless one is
+4. For Codex, writes each agent to `~/.codex/agents/<name>.toml`, because
+   Codex does not load agents from plugins. It overwrites only files it wrote
+   itself, and removes them when their plugin is retired.
+5. Adds the MCP servers those plugins need (Figma for `figma`) unless one is
    already configured. `github-issues` uses the GitHub CLI, so it needs no
-   server; Copilot CLI's built-in GitHub server also works.
+   server. Codex starts the server's sign-in as soon as it is added, and may
+   open your browser.
 
 It prints every command before running it. Profiles are defined in
 `setup/profiles.json`.
@@ -105,8 +108,11 @@ The script adds the servers but cannot sign in for you. Do this once per tool:
 
 - **Claude Code:** start `claude`, run `/mcp`, choose each server marked as
   needing authentication, and finish the sign-in in your browser.
-- **Copilot CLI:** start `copilot`, run `/mcp`, and sign in to each server the
-  same way.
+- **Codex:** run `codex mcp login <server>` for each server that is not
+  signed in, such as `codex mcp login figma`, and finish in your browser.
+- **Codex hooks:** start `codex`, run `/hooks`, and trust the `github-issues`
+  hooks. Codex skips a plugin's hooks until you do, and asks again after each
+  update, so the repo policy is not enforced in Codex until then.
 
 Sign in with your own account. At work, use your work account so GitHub's own
 permissions apply.
@@ -186,8 +192,9 @@ access you expect.
 
 Then, in each tool:
 
-1. Run `/agents` (Claude Code) or `/agent` (Copilot CLI) and confirm the
-   profile's agents are listed.
+1. In Claude Code, run `/agents` and confirm the profile's agents are listed.
+   In Codex, check that `~/.codex/agents/` has a `.toml` file for each of
+   them; Codex offers them as subagent roles when you ask for one by name.
 2. Ask an agent to read something, for example: "Use the product-owner agent
    to summarize issue owner/repo#123." It should say which GitHub access path
    it is using.
@@ -213,7 +220,9 @@ It only changes what differs, so it is safe to run as often as you like.
 | Agents don't appear | Restart the tool, or run `/reload-plugins` in Claude Code. |
 | GitHub issue tools are missing | Run `gh auth status`, and sign in with `gh auth login --web` if needed (step 4). |
 | Figma tools are missing | Sign in to the MCP server (step 4). |
-| Every shell command is blocked in Copilot CLI | Node.js is not on your `PATH`. Install it, or uninstall the `github-issues` plugin. |
+| The repo policy is ignored in Codex | Codex has not trusted the plugin's hooks. Start `codex`, run `/hooks`, and trust the `github-issues` hooks. Do it again after each update. |
+| Codex blocks a change and says it needs approval | Codex hooks cannot ask, so the guard blocks what Claude Code would ask about. If the change is right, run the command yourself. |
+| Setup says a Codex agent file was not written by setup | A file with the same name already exists in `~/.codex/agents/`. Rename or remove it, then run setup again. |
 | The repo policy is ignored in Claude Code | Node.js is not on your `PATH`, so the check cannot run. Install it and restart Claude Code. |
 | An issue change you expected to work is blocked | Check the repo's profile in `~/.agent-coding-tools/github-issues-policy.json`. The block message names the repo and profile. |
 | `story-content-locked` asks before editing a task | The agent cannot tell whether the issue is a story. Approve it if it is not a story or epic. |
